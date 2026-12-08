@@ -7,11 +7,11 @@ on:
   push:
     branches:
     - master
+    - avanguard
   pull_request:
     branches:
     - master
-  schedule:
-  - cron: "0 1 * * *"
+    - avanguard
   workflow_dispatch:
     inputs:
       cache_cutouts:
