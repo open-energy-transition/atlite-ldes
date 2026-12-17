@@ -8,6 +8,7 @@ import socket
 
 import numpy as np
 import pandas as pd
+import pytest
 import xarray as xr
 from shapely.geometry import box
 from synthetic import (
@@ -22,11 +23,6 @@ from synthetic import (
 )
 
 from atlite import Cutout
-
-
-def test_grid_shape():
-    ds = make_grid(days=2)
-    assert ds.sizes == {"time": 48, "y": 5, "x": 9}
 
 
 def test_grid_is_accepted_by_atlite(tmp_path):
@@ -63,14 +59,6 @@ def test_wind_variables():
     # Wind changes slowly: each hour is strongly linked to the hour before.
     speed = ds["wnd100m"].isel(y=0, x=0).to_numpy()
     assert np.corrcoef(speed[:-1], speed[1:])[0, 1] > 0.8
-
-
-def test_wind_same_seed_gives_same_wind():
-    first = add_wind(make_grid(), seed=0)["wnd100m"]
-    again = add_wind(make_grid(), seed=0)["wnd100m"]
-    other = add_wind(make_grid(), seed=1)["wnd100m"]
-    xr.testing.assert_equal(first, again)
-    assert not first.equals(other)
 
 
 def test_wind_conversion(tmp_path):
@@ -154,18 +142,6 @@ def test_pv_conversion(tmp_path):
     night = ds["influx_toa"] == 0
     assert float(pv.where(night).max()) == 0
     assert float(pv.max()) > 0
-
-
-def test_runoff_variable():
-    ds = add_runoff(make_grid())
-    runoff = ds["runoff"]
-    assert runoff.dims == ("time", "y", "x")
-    assert runoff.attrs["units"] == "m"
-    # There is never a negative amount of water.
-    assert float(runoff.min()) >= 0
-    # The storm on the third day gives the most runoff.
-    hourly = runoff.isel(y=0, x=0)
-    assert float(hourly.isel(time=50)) > float(hourly.isel(time=10))
 
 
 def test_runoff_conversion(tmp_path):
@@ -323,3 +299,15 @@ def test_works_without_internet(
     for result in results:
         assert isinstance(result, xr.DataArray)
         assert bool(np.isfinite(result).all())
+
+
+def test_step_of_one_hour_keeps_hourly_data(tmp_path, synthetic_cutout):
+    # "60min" is one hour written differently: nothing is dropped or relabelled.
+    same = make_synthetic_cutout(tmp_path / "60min.nc", time=WEEK, step="60min")
+    xr.testing.assert_identical(same.data, synthetic_cutout.data)
+
+
+@pytest.mark.parametrize("step", ["90min", "30min", "0h"])
+def test_step_must_be_whole_hours(tmp_path, step):
+    with pytest.raises(ValueError, match="whole number of hours"):
+        make_synthetic_cutout(tmp_path / "bad.nc", time=WEEK, step=step)

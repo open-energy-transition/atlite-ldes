@@ -378,7 +378,8 @@ def make_synthetic_cutout(
     time : slice
         First and last day, such as ``slice("2013-01-01", "2013-01-07")``.
     step : str, default "1h"
-        Time step. Coarser steps are derived from the hourly data.
+        Time step, a whole number of hours such as ``"1h"`` or ``"3h"``.
+        Coarser steps are derived from the hourly data.
     seed : int, default 0
         Seed for the random wind; the same seed gives the same cutout.
 
@@ -386,7 +387,20 @@ def make_synthetic_cutout(
     -------
     atlite.Cutout
         The synthetic cutout.
+
+    Raises
+    ------
+    ValueError
+        If ``step`` is not a whole number of hours.
     """
+    one_hour = pd.Timedelta("1h")
+    step_length = pd.Timedelta(step)
+    # Coarser steps are built from whole hours, so other steps cannot be made.
+    if step_length < one_hour or step_length % one_hour != pd.Timedelta(0):
+        raise ValueError(
+            f"step must be a whole number of hours, such as '3h', not {step!r}."
+        )
+
     first_day = pd.Timestamp(time.start)
     days = (pd.Timestamp(time.stop) - first_day).days + 1
     ds = make_grid(start=str(first_day.date()), days=days)
@@ -395,7 +409,8 @@ def make_synthetic_cutout(
     ds = add_temperature(ds)
     ds = add_sunlight(ds)
     ds = add_runoff(ds)
-    if step != "1h":
+    # "1h" and "60min" both mean one hour: keep the hourly data as it is.
+    if step_length > one_hour:
         ds = change_step(ds, step)
     return Cutout(path, data=ds)
 
