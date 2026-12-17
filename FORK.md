@@ -56,6 +56,7 @@ applies.
 | Step | File | Change | Why | Remove when |
 |---|---|---|---|---|
 | A0 | `.github/workflows/test.yaml` | Tests also run on `avanguard`; nightly schedule removed | The fork has no CDS credentials, so the nightly cutout refresh cannot run | The fork gets CDS credentials, or the fork is retired |
+| A0 | `.github/workflows/test.yaml` | macOS removed from the test matrix | GitHub does not assign macOS runners to the fork, so these jobs are cancelled; upstream still tests on macOS | macOS runners become available, or the fork is retired |
 | A0 | `FORK.md` | This file | Explains the fork | The fork is retired |
 
 ## Status of plan steps
