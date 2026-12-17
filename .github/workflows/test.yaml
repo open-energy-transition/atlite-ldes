@@ -7,11 +7,11 @@ on:
   push:
     branches:
     - master
+    - avanguard
   pull_request:
     branches:
     - master
-  schedule:
-  - cron: "0 1 * * *"
+    - avanguard
   workflow_dispatch:
     inputs:
       cache_cutouts:
@@ -51,7 +51,7 @@ jobs:
       matrix:
         # Only run ubuntu/3.12 on scheduled runs to create cache
         python-version: ${{ fromJSON(github.event_name == 'schedule' && '["3.12"]' || needs.build.outputs.python-versions) }}
-        os: ${{ fromJSON(github.event_name == 'schedule' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'schedule' && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     env:
       MPLBACKEND: Agg  # https://github.com/orgs/community/discussions/26434
       CDSAPI_URL: ${{ vars.CDSAPI_URL }}
