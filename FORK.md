@@ -48,9 +48,10 @@ workflow. Use reference tags such as `avanguard-2027.01`.
 
 This section lists how `avanguard` differs from `PyPSA/atlite` `master`. Each
 pull request that adds a difference adds a bullet here; remove the bullet once
-upstream includes the change or the fork drops it.
+upstream includes the change or the fork drops it. Bullets under "Other changes"
+end with their upstream status.
 
-Fork only, not to be proposed upstream:
+Fork only:
 
 - **Tests run on `avanguard`** (`.github/workflows/test.yaml`): pushes and pull
   requests to `avanguard` start the tests, as for `master`.
@@ -59,8 +60,11 @@ Fork only, not to be proposed upstream:
 - **No tests on macOS** (`.github/workflows/test.yaml`): GitHub does not assign
   macOS runners to the fork, so these jobs were cancelled without running.
   Upstream still tests on macOS.
-- **Synthetic test data** (`test/synthetic.py`, `test/test_synthetic.py` and
-  fixtures in `test/conftest.py`): a one-week synthetic cutout, hourly or
-  three-hourly, and synthetic river basins, so that tests run without CDS
-  credentials. Upstream pull requests bring their own small tests instead.
 - **This file** (`FORK.md`).
+
+Other changes:
+
+- **Synthetic test data** (`test/synthetic.py`, `test/test_synthetic.py` and
+  fixtures in `test/conftest.py`): one week of synthetic weather, hourly or
+  three-hourly, and synthetic river basins, so that tests run without CDS
+  credentials. Upstream: not proposed.
