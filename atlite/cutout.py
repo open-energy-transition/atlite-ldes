@@ -73,7 +73,7 @@ from atlite.schema import (
     require_supported_schema_version,
     schema_version_from_attrs,
 )
-from atlite.utils import CachedAttribute
+from atlite.utils import CachedAttribute, check_time_index
 
 logger = logging.getLogger(__name__)
 
@@ -167,7 +167,9 @@ class Cutout:
         TypeError
             If required arguments are missing when building a new cutout.
         ValueError
-            If ``bounds`` has an invalid format.
+            If ``bounds`` has an invalid format, or if the time labels are not
+            a strictly increasing ``pandas.DatetimeIndex`` (for example
+            because the data use a ``noleap`` or ``360_day`` calendar).
         atlite.schema.IncompatibleCutoutError
             If the cutout's schema version is not supported by this version of
             atlite.
@@ -241,6 +243,8 @@ class Cutout:
                 **cutoutparams,
             }
             data = xr.Dataset(coords=coords, attrs=attrs)
+
+        check_time_index(data)
 
         module_attr = data.attrs.get("module")
         assert module_attr is not None, "Cutout data missing 'module' attribute"

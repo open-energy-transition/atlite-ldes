@@ -18,12 +18,20 @@ SPDX-License-Identifier: CC-BY-4.0
 
 - Rename the solar panel `KANENA` to `KANEKA`
   ([#536](https://github.com/PyPSA/atlite/pull/536)).
+- Check the time axis when a cutout is opened or created. A time axis that is
+  not a strictly increasing `pandas.DatetimeIndex`, for example from data in a
+  `noleap` or `360_day` calendar, now raises a `ValueError` with advice on how to
+  convert it. Such cutouts were accepted before but could fail later with unclear
+  errors. See [Conventions](home/conventions.md#time-axis).
 
 ### Features
 
 - Add argument `freq` to `Cutout.heat_demand` and `Cutout.cooling_demand` to set
   the temperature averaging period (default `"1D"`; `None` gives degree hours)
   ([#553](https://github.com/PyPSA/atlite/pull/553)).
+- Add `atlite.utils.time_step`, which returns the time step of a cutout as the
+  most frequent difference between neighbouring time labels, so that a missing
+  leap day does not change it.
 
 ### Bug fixes
 
