@@ -47,6 +47,14 @@ SPDX-License-Identifier: CC-BY-4.0
 - With `add_cutout_windspeed=True`, the zero-power cut-out is now added just above the
   highest wind speed of the power curve instead of at it, so the power listed for that
   wind speed still applies ([#554](https://github.com/PyPSA/atlite/pull/554)).
+- `Cutout.runoff(smooth=True)` now smooths over seven days at any time step,
+  instead of over 168 time steps, which was 21 days for three-hourly data.
+  `smooth` also accepts a duration such as `"72h"`; an integer is still a number
+  of time steps. Hourly results are unchanged.
+- `Cutout.runoff(normalize_using_yearly=...)` now counts a year as full when it
+  holds more than 8,700 hours of data instead of more than 8,700 time steps, so
+  cutouts with time steps longer than one hour can be normalized. Hourly results
+  are unchanged.
 
 ## [v0.8.0](https://github.com/PyPSA/atlite/releases/tag/v0.8.0) (23rd November 2026)
 
