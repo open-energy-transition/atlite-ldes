@@ -18,12 +18,20 @@ SPDX-License-Identifier: CC-BY-4.0
 
 - Rename the solar panel `KANENA` to `KANEKA`
   ([#536](https://github.com/PyPSA/atlite/pull/536)).
+- Check the time axis when a cutout is opened or created. A time axis that is
+  not a strictly increasing `pandas.DatetimeIndex`, for example from data in a
+  `noleap` or `360_day` calendar, now raises a `ValueError` with advice on how to
+  convert it. Such cutouts were accepted before but could fail later with unclear
+  errors. See [Conventions](home/conventions.md#time-axis).
 
 ### Features
 
 - Add argument `freq` to `Cutout.heat_demand` and `Cutout.cooling_demand` to set
   the temperature averaging period (default `"1D"`; `None` gives degree hours)
   ([#553](https://github.com/PyPSA/atlite/pull/553)).
+- Add `atlite.utils.time_step`, which returns the time step of a cutout as the
+  most frequent difference between neighbouring time labels, so that a missing
+  leap day does not change it.
 
 ### Bug fixes
 
@@ -39,6 +47,14 @@ SPDX-License-Identifier: CC-BY-4.0
 - With `add_cutout_windspeed=True`, the zero-power cut-out is now added just above the
   highest wind speed of the power curve instead of at it, so the power listed for that
   wind speed still applies ([#554](https://github.com/PyPSA/atlite/pull/554)).
+- `Cutout.runoff(smooth=True)` now smooths over seven days at any time step,
+  instead of over 168 time steps, which was 21 days for three-hourly data.
+  `smooth` also accepts a duration such as `"72h"`; an integer is still a number
+  of time steps. Hourly results are unchanged.
+- `Cutout.runoff(normalize_using_yearly=...)` now counts a year as full when it
+  holds more than 8,700 hours of data instead of more than 8,700 time steps, so
+  cutouts with time steps longer than one hour can be normalized. Hourly results
+  are unchanged.
 
 ## [v0.8.0](https://github.com/PyPSA/atlite/releases/tag/v0.8.0) (23rd November 2026)
 

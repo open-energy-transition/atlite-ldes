@@ -143,6 +143,85 @@ def migrate_from_cutout_directory(old_cutout_dir: PathLike, path: PathLike) -> D
     return data
 
 
+def time_step(ds: Dataset | DataArray) -> pd.Timedelta:
+    """
+    Return the time step of a dataset.
+
+    The time step is the most frequent difference between neighbouring time
+    labels. A single longer gap, such as a missing leap day, therefore does
+    not change the result.
+
+    Parameters
+    ----------
+    ds : xarray.Dataset or xarray.DataArray
+        Data with a ``time`` coordinate, such as ``cutout.data``.
+
+    Returns
+    -------
+    pandas.Timedelta
+        The most frequent difference between neighbouring time labels. If
+        two differences are equally frequent, the shorter one.
+
+    Raises
+    ------
+    ValueError
+        If ``ds`` has no ``time`` coordinate or fewer than two time labels.
+
+    Examples
+    --------
+    >>> time_step(cutout.data)
+    Timedelta('0 days 01:00:00')
+    """
+    if "time" not in ds.indexes:
+        raise ValueError("The data have no 'time' coordinate.")
+    time = ds.indexes["time"]
+    if len(time) < 2:
+        raise ValueError(
+            f"At least two time labels are needed to find the time step, got {len(time)}."
+        )
+    differences = pd.Series(time[1:] - time[:-1])
+    return pd.Timedelta(differences.mode().iloc[0])
+
+
+def check_time_index(ds: Dataset) -> None:
+    """
+    Check that the time labels of a dataset can be used by atlite.
+
+    atlite works with the standard calendar only. The time labels must
+    therefore be a ``pandas.DatetimeIndex``, sorted from early to late and
+    without duplicates. Data without a ``time`` coordinate are accepted.
+
+    Parameters
+    ----------
+    ds : xarray.Dataset
+        Data of a cutout.
+
+    Raises
+    ------
+    ValueError
+        If the time labels use another calendar, such as ``noleap`` or
+        ``360_day``, or are not strictly increasing.
+    """
+    if "time" not in ds.indexes:
+        return
+    time = ds.indexes["time"]
+    if not isinstance(time, pd.DatetimeIndex):
+        calendar = getattr(time, "calendar", "unknown")
+        raise ValueError(
+            f"The time labels of the cutout use the calendar '{calendar}' "
+            f"({type(time).__name__}), but atlite supports only the standard "
+            "calendar with a pandas.DatetimeIndex. Convert the data first "
+            "with xarray's Dataset.convert_calendar, for example "
+            "ds.convert_calendar('standard', use_cftime=False); 360_day data "
+            "also need the argument align_on."
+        )
+    if not (time.is_monotonic_increasing and time.is_unique):
+        raise ValueError(
+            "The time labels of the cutout must be strictly increasing: "
+            "sorted from early to late and without duplicates."
+        )
+
+
 def timeindex_from_slice(timeslice: Any) -> pd.DatetimeIndex:
     """
     Create an hourly DatetimeIndex from a slice with start/end month strings.

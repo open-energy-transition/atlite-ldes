@@ -44,3 +44,18 @@ Other datasets do not necessarily follow this convention. SARAH data, for
 example, are instantaneous values: the time index 12:00 refers to the value at
 12:00. atlite takes such differences into account to align datasets before it
 merges them.
+
+## Time axis
+
+The time coordinate of a cutout must be a `pandas.DatetimeIndex` in the
+standard calendar, sorted from early to late and without duplicates. atlite
+checks this whenever a cutout is opened or created and raises a `ValueError`
+otherwise. Data from climate models often use another calendar, such as
+`noleap` (365 days in every year) or `360_day` (30 days in every month).
+Convert such data to the standard calendar first, for example with
+[`xarray.Dataset.convert_calendar`](https://docs.xarray.dev/en/stable/generated/xarray.Dataset.convert_calendar.html).
+Missing time steps, such as a removed 29 February, are allowed.
+
+The time step of a cutout is the most frequent difference between neighbouring
+time labels. [`time_step`][atlite.utils.time_step] returns it, for example
+one hour for ERA5 data.

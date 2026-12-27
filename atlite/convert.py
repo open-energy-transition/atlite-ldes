@@ -36,7 +36,7 @@ from atlite.resource import (
     get_windturbineconfig,
     windturbine_smooth,
 )
-from atlite.utils import ensure_coords
+from atlite.utils import ensure_coords, time_step
 
 logger = logging.getLogger(__name__)
 
@@ -1621,6 +1621,41 @@ def convert_runoff(ds, weight_with_height=True):
     return runoff
 
 
+def _smoothing_window(smooth, ds):
+    """
+    Return the number of time steps over which to smooth runoff.
+
+    Parameters
+    ----------
+    smooth : bool, int, str or pandas.Timedelta
+        ``True`` means seven days. An integer is a number of time steps and
+        is returned unchanged. A text such as ``"7D"`` or ``"72h"``, or a
+        ``pandas.Timedelta``, is a duration.
+    ds : xarray.Dataset
+        Data with a ``time`` coordinate, such as ``cutout.data``. Its time
+        step turns a duration into a number of steps.
+
+    Returns
+    -------
+    int
+        The duration divided by the time step, rounded to the nearest whole
+        number and at least 1.
+
+    Raises
+    ------
+    ValueError
+        If the duration is zero or negative.
+    """
+    if smooth is True:
+        smooth = pd.Timedelta(days=7)
+    if isinstance(smooth, int | np.integer):
+        return int(smooth)
+    duration = pd.Timedelta(smooth)
+    if duration <= pd.Timedelta(0):
+        raise ValueError(f"The smoothing duration must be positive, got {smooth!r}.")
+    return max(1, round(duration / time_step(ds)))
+
+
 def runoff(
     cutout,
     smooth=None,
@@ -1635,10 +1670,12 @@ def runoff(
     ----------
     cutout : atlite.Cutout
         Cutout providing weather data with runoff variables.
-    smooth : bool or int, optional
-        If ``True``, apply a rolling mean with the default window of
-        ``24 * 7`` time steps. If an integer, use it as the rolling window
-        size. Default ``None`` (no smoothing).
+    smooth : bool, int, str or pandas.Timedelta, optional
+        Smooth the result with a rolling mean over the preceding time steps.
+        ``True`` means seven days. A duration such as ``"72h"`` or a
+        ``pandas.Timedelta`` is turned into a number of time steps with the
+        time step of the cutout. An integer is a number of time steps.
+        Default ``None`` (no smoothing); ``False`` also means no smoothing.
     lower_threshold_quantile : bool or float, optional
         If ``True``, use the default quantile ``5e-3``. If a float, set
         values below that quantile to zero. Default ``None`` (no
@@ -1646,7 +1683,8 @@ def runoff(
     normalize_using_yearly : pd.Series, optional
         Annual country totals used to scale ``countries``-indexed results over
         overlapping full years. One factor per country is derived from the
-        summed reference values across the overlap.
+        summed reference values across the overlap. A year counts as full if
+        it holds more than 8,700 hours of data, whatever the time step.
     **params
         Additional keyword arguments passed to ``convert_and_aggregate()``,
         including ``weight_with_height`` for the underlying runoff
@@ -1665,13 +1703,12 @@ def runoff(
     """
     result = cutout.convert_and_aggregate(convert_func=convert_runoff, **params)
 
-    if smooth is not None:
-        if smooth is True:
-            smooth = 24 * 7
+    if smooth is not None and smooth is not False:
+        window = _smoothing_window(smooth, cutout.data)
         if "return_capacity" in params:
-            result = result[0].rolling(time=smooth, min_periods=1).mean(), result[1]
+            result = result[0].rolling(time=window, min_periods=1).mean(), result[1]
         else:
-            result = result.rolling(time=smooth, min_periods=1).mean()
+            result = result.rolling(time=window, min_periods=1).mean()
 
     if lower_threshold_quantile is not None:
         if lower_threshold_quantile is True:
@@ -1688,11 +1725,13 @@ def runoff(
         else:
             normalize_using_yearly_i = normalize_using_yearly_i.astype(int)
 
+        # A year counts as complete if it has more than 8,700 hours of data.
+        min_steps = pd.Timedelta(hours=8700) / time_step(cutout.data)
         years = (
             pd
             .Series(pd.to_datetime(result.coords["time"].values).year)
             .value_counts()
-            .loc[lambda x: x > 8700]
+            .loc[lambda x: x > min_steps]
             .index.intersection(normalize_using_yearly_i)
         )
         assert len(years), "Need at least a full year of data (more is better)"
